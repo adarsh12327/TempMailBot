@@ -5,20 +5,17 @@
   folder:
 CMD*/
 
-if (request.data && request.message) {
-  Api.deleteMessage({ message_id: request.message.message_id });
-}
+if (request.data && request.message) Api.deleteMessage({ message_id: request.message.message_id });
 
-var email = params;
+var email = String(params || "").trim();
 var rawMailJson = User.getProperty("user_mail_json", "{}");
 var mailJson = {};
 try {
   mailJson = typeof rawMailJson === "string" ? JSON.parse(rawMailJson || "{}") : (rawMailJson || {});
-} catch (e) {
-  mailJson = {};
-}
+} catch (e) { mailJson = {}; }
 
-if (!email || !mailJson[email] || !mailJson[email].token) {
+var mailbox = mailJson && mailJson[email];
+if (!mailbox || !mailbox.sid_token) {
   Api.sendMessage({
     chat_id: user.telegramid,
     text: "<b>❌ Email not found</b>\nIt may have been deleted. Create a new temporary email.",
@@ -29,10 +26,6 @@ if (!email || !mailJson[email] || !mailJson[email].token) {
 }
 
 HTTP.get({
-  url: "https://api.mail.tm/messages?page=1",
-  headers: {
-    Accept: "application/ld+json",
-    Authorization: "Bearer " + mailJson[email].token
-  },
+  url: "https://api.guerrillamail.com/ajax.php?f=check_email&seq=0&sid_token=" + encodeURIComponent(mailbox.sid_token),
   success: "/onInboxFetched " + email
 });
