@@ -65,9 +65,41 @@ if (!content) {
   return
 }
 
-let data = JSON.parse(content);
+var data;
+try {
+  data = JSON.parse(content);
+} catch (e) {
+  Api.sendMessage({
+    chat_id: user.telegramid,
+    text: "⚠️ Mail service returned an invalid response. Please try again later."
+  });
+  return;
+}
 
-let domain = data["hydra:member"][0].domain;
+var domains = data && data["hydra:member"];
+if (!Array.isArray(domains) || domains.length === 0) {
+  Api.sendMessage({
+    chat_id: user.telegramid,
+    text: "⚠️ Mail.tm is not providing any available email domains right now. Please try again later."
+  });
+  return;
+}
+
+var domain = null;
+for (var i = 0; i < domains.length; i++) {
+  if (domains[i] && domains[i].domain && domains[i].isActive !== false && domains[i].isPrivate !== true) {
+    domain = domains[i].domain;
+    break;
+  }
+}
+
+if (!domain) {
+  Api.sendMessage({
+    chat_id: user.telegramid,
+    text: "⚠️ No active email domain is available right now. Please try again later."
+  });
+  return;
+}
 
 var email = randomID(9) + "-asdev@"+domain+"";
 var password = "as@1458S";
