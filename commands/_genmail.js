@@ -14,7 +14,6 @@ try {
 } catch (e) {
   mailJson = {};
 }
-
 if (!mailJson || typeof mailJson !== "object" || Array.isArray(mailJson)) {
   mailJson = {};
 }
@@ -35,10 +34,7 @@ if (Object.keys(mailJson).length >= 5) {
   return;
 }
 
-// Always start a fresh request here. The response is handled by a separate command,
-// so /genmail can never mistake a normal user invocation for an API callback.
 HTTP.get({
-  url: "https://api.mail.tm/domains?page=1",
-  headers: { Accept: "application/ld+json" },
+  url: "https://api.mail.tm/domains",
   success: "/onDomainsFetched"
 });
