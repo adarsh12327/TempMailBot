@@ -1,72 +1,53 @@
 /*CMD
   command: /onTokenCreate
-  help: 
+  help:
   need_reply: false
-  auto_retry_time: 
-  folder: 
-
-  <<ANSWER
-
-  ANSWER
-
-  <<KEYBOARD
-
-  KEYBOARD
-  aliases: 
-  group: 
+  folder:
 CMD*/
 
-var tokenData = JSON.parse(content);
-
-// Check for errors
-if(tokenData.error || !tokenData.token){
-var button = [
-    [{ text: "🚨 Report Issue", url: "https://t.me/asxdevbot"  }]
-]
-Api.sendMessage({
-    chat_id: user.telegramid,
-    text:
-      "<b>⚠️ Error!</b>\n\n<u>Maybe some technical issue has occurred in the bot. Please report an issue to the bot owner.</u>",
-    parse_mode: "HTML",
-    reply_markup: {
-        inline_keyboard: button
-    },
-    disable_web_page_preview: true
-  })
+var tokenData;
+try {
+  tokenData = JSON.parse(content);
+} catch (e) {
+  Api.sendMessage({ chat_id: user.telegramid, text: "⚠️ Mail.tm returned an invalid login response. Your email account may have been created, but inbox access could not be started." });
   return;
 }
 
-// Get email & token
+if (!tokenData || tokenData.error || !tokenData.token) {
+  var reason = tokenData && (tokenData.message || tokenData.detail || tokenData["hydra:description"]);
+  Api.sendMessage({
+    chat_id: user.telegramid,
+    text: "⚠️ Email created, but Mail.tm login failed.\n\n" + (reason ? String(reason).substring(0, 250) : "Please try creating another email later.")
+  });
+  return;
+}
+
 var email = params;
 var token = tokenData.token;
+var password = User.getProperty("kap_pending_mail_password");
+var rawMailJson = User.getProperty("user_mail_json", "{}");
+var mailJson = {};
+try {
+  mailJson = typeof rawMailJson === "string" ? JSON.parse(rawMailJson || "{}") : (rawMailJson || {});
+} catch (e) {
+  mailJson = {};
+}
 
-// Get existing mail JSON property
-var mailJson = User.getProperty("user_mail_json", "{}"); // default empty JSON
-mailJson = JSON.parse(mailJson);
-
-// Add / Update this email and token
 mailJson[email] = {
-  token: token
+  token: token,
+  password: password || ""
 };
 
-// Save updated JSON back to user prop
 User.setProperty("user_mail_json", JSON.stringify(mailJson), "string");
+User.setProperty("kap_pending_mail_password", "", "string");
+User.setProperty("kap_pending_mail_address", "", "string");
 
-// UI Buttons
-var button = [
-  [{ text: "📄 Open Inbox", callback_data: "/chkinbox "+ email }],
-  [{ text: "🔙 Back", callback_data: "/dashbkap" }]
-];
-
-// Send success message
 Api.sendMessage({
   chat_id: user.telegramid,
-  text:
-    "<b>✅ Your Temp Mail Created Successfully.</b>\n\n" +
-    "<u>📧 Email:</u>\n<code>"+email+"</code>",
+  text: "<b>✅ Your Temp Mail Created Successfully!</b>\n\n📧 Email:\n<code>" + email + "</code>\n\n<i>Use this address to receive emails. Open Inbox to check new messages.</i>",
   parse_mode: "HTML",
-  reply_markup: {
-    inline_keyboard: button
-  }
+  reply_markup: { inline_keyboard: [
+    [{ text: "📥 Open Inbox", callback_data: "/chkinbox " + email }],
+    [{ text: "🔙 Back", callback_data: "/dashbkap" }]
+  ]}
 });
-
