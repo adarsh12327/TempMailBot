@@ -1,36 +1,20 @@
 /*CMD
   command: /opc3
-  help: 
+  help:
   need_reply: false
-  auto_retry_time: 
-  folder: 
-
-  <<ANSWER
-
-  ANSWER
-
-  <<KEYBOARD
-
-  KEYBOARD
-  aliases: 
-  group: 
+  folder:
 CMD*/
 
-var email = params
-var pasteUrl = content.trim(); // paste.rs returns plain URL
-
+// Legacy handler retained for old callbacks.
+// New email reading is sent directly in Telegram by /onReadMailFetched.
+var email = String(params || "").trim();
 Api.sendMessage({
   chat_id: user.telegramid,
-  text:
-    "<b>📥 Email Exported Successfully</b>\n"+
-"<i>Tap the button below to open and read the email.</i>",
-  parse_mode: "HTML",
-  disable_web_page_preview: false,
+  text: "ℹ️ Email reading is now available directly in this Telegram chat. Please open the inbox and select the message again.",
   reply_markup: {
     inline_keyboard: [
-     [{ text: "📄 Read Mail", web_app: {url: pasteUrl }}],
-      [{ text: "🔙 Back", callback_data: "/chkinbox " + email }]
+      [{ text: "📥 Open Inbox", callback_data: "/chkinbox " + email }],
+      [{ text: "📬 My Emails", callback_data: "/mymail" }]
     ]
   }
 });
-
