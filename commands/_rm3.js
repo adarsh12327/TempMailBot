@@ -14,7 +14,8 @@ try {
   mailJson = typeof rawMailJson === "string" ? JSON.parse(rawMailJson || "{}") : (rawMailJson || {});
 } catch (e) { mailJson = {}; }
 
-if (!email || !msgId || !mailJson[email] || !mailJson[email].sid_token) {
+var mailbox = mailJson && mailJson[email];
+if (!email || !msgId || !mailbox) {
   Api.sendMessage({
     chat_id: user.telegramid,
     text: "❌ Email or message not found.",
@@ -23,8 +24,18 @@ if (!email || !msgId || !mailJson[email] || !mailJson[email].sid_token) {
   return;
 }
 
-HTTP.get({
-  url: "https://api.guerrillamail.com/ajax.php?f=fetch_email&email_id=" +
-    encodeURIComponent(msgId) + "&sid_token=" + encodeURIComponent(mailJson[email].sid_token),
-  success: "/onReadMailFetched " + email
-});
+if (mailbox.sid_token) {
+  HTTP.get({
+    url: "https://api.guerrillamail.com/ajax.php?f=fetch_email&email_id=" +
+      encodeURIComponent(msgId) + "&sid_token=" + encodeURIComponent(mailbox.sid_token),
+    success: "/onReadMailFetched " + email
+  });
+} else if (mailbox.token) {
+  HTTP.get({
+    url: "https://api.mail.tm/messages/" + encodeURIComponent(msgId),
+    headers: { Authorization: "Bearer " + mailbox.token },
+    success: "/onReadMailFetched " + email
+  });
+} else {
+  Api.sendMessage({ chat_id: user.telegramid, text: "⚠️ Mailbox session is missing." });
+}
