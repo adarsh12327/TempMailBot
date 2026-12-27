@@ -1,30 +1,16 @@
 /*CMD
   command: check
-  help: 
+  help: Legacy membership callback
   need_reply: false
-  auto_retry_time: 
-  folder: 
-
-  <<ANSWER
-
-  ANSWER
-
-  <<KEYBOARD
-
-  KEYBOARD
-  aliases: 
-  group: 
+  folder: Internal
 CMD*/
-
-var user = options.result.status;
-
-if (user == "member" || user == "administrator" || user == "creator") {
- Bot.runCommand("/dashbkap");
-} else if (user == "left") {
+var memberStatus = options && options.result ? options.result.status : "left";
+if (memberStatus === "member" || memberStatus === "administrator" || memberStatus === "creator") {
+  Bot.runCommand("/dashbkap");
+} else {
   Api.answerCallbackQuery({
     callback_query_id: request.id,
-    text: "⚠️ Join our channels to start using this bot.",
+    text: "⚠️ Join all required channels, then tap Joined.",
     show_alert: true
   });
 }
-
