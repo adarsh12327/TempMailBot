@@ -25,9 +25,12 @@ if (!email || !msgId || !mailbox) {
 }
 
 if (mailbox.sid_token) {
+  // Some Guerrilla Mail clients require the mr_ prefix for mail IDs.
+  var fetchId = String(msgId);
+  if (fetchId.indexOf("mr_") !== 0) fetchId = "mr_" + fetchId;
   HTTP.get({
-    url: "https://api.guerrillamail.com/ajax.php?f=fetch_email&email_id=" +
-      encodeURIComponent(msgId) + "&sid_token=" + encodeURIComponent(mailbox.sid_token),
+    url: "https://api.guerrillamail.com/ajax.php?f=fetch_email&lang=en&email_id=" +
+      encodeURIComponent(fetchId) + "&sid_token=" + encodeURIComponent(mailbox.sid_token),
     success: "/onReadMailFetched " + email
   });
 } else if (mailbox.token) {
