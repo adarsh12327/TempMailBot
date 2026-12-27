@@ -1,93 +1,70 @@
 /*CMD
   command: /onInboxFetched
-  help: 
+  help:
   need_reply: false
-  auto_retry_time: 
-  folder: 
-
-  <<ANSWER
-
-  ANSWER
-
-  <<KEYBOARD
-
-  KEYBOARD
-  aliases: 
-  group: 
+  folder:
 CMD*/
 
-var data = JSON.parse(content);
-var email = params; // pass the email from /chkinbox call
+var data;
+try {
+  data = JSON.parse(content);
+} catch (e) {
+  Api.sendMessage({ chat_id: user.telegramid, text: "⚠️ Could not read the inbox response from Mail.tm. Please refresh." });
+  return;
+}
 
-var messages = data["hydra:member"];
+var email = params;
+var messages = data && data["hydra:member"];
+if (!Array.isArray(messages)) {
+  Api.sendMessage({ chat_id: user.telegramid, text: "⚠️ Mail.tm returned an unexpected inbox response. Please refresh." });
+  return;
+}
 
-if(!messages || messages.length == 0){
-  // No messages
-  var buttonEmpty = [
-    [{ text: "🔄 Refresh", callback_data: "/chkinbox " + email }],
-    [{ text: "🔙 Back", callback_data: "/onmail " + email }]
-  ];
-
+if (messages.length === 0) {
   Api.sendMessage({
     chat_id: user.telegramid,
-    text:
-      "<b>📥 Inbox for:</b> <code>" + email + "</code>\n" +
-      "You have no messages yet.",
+    text: "<b>📥 Inbox:</b> <code>" + email + "</code>\n\nNo messages received yet.",
     parse_mode: "HTML",
-    reply_markup: { inline_keyboard: buttonEmpty }
+    reply_markup: { inline_keyboard: [
+      [{ text: "🔄 Refresh", callback_data: "/chkinbox " + email }],
+      [{ text: "🔙 Back", callback_data: "/onmail " + email }]
+    ]}
   });
   return;
 }
 
-// Show up to 5 recent messages
-var displayMessages = messages.slice(0,5);
+function esc(value) {
+  return String(value || "").replace(/[&<>]/g, function(c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c];
+  });
+}
 
-var text = "<b>📥 Recent 5 mails received on:</b> <code>" + email + "</code>\n\n";
+var shown = messages.slice(0, 5);
+var output = "<b>📥 Recent messages for:</b> <code>" + esc(email) + "</code>\n\n";
+var buttons = [];
 
-for(var i = 0; i < displayMessages.length; i++){
-  var msg = displayMessages[i];
-
-  // Escape HTML characters in subject & from
-  var from = msg.from && msg.from.address ? msg.from.address.replace(/[&<>]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c];}) : "(unknown)";
-  var subject = msg.subject ? msg.subject.replace(/[&<>]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c];}) : "(No Subject)";
-  if(subject.length > 50) subject = subject.substring(0,50) + "...";
-
-  // Message preview
-  var messageText = msg.intro ? msg.intro.replace(/[&<>]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c];}) : "(No message)";
-  if(messageText.length > 200) messageText = messageText.substring(0,200) + "...";
-
-  // If message contains HTML tags, replace with notice
-  if(/<[^>]+>/.test(msg.intro)){
-    messageText = "(HTML content - download to view)";
+for (var i = 0; i < shown.length; i++) {
+  var msg = shown[i] || {};
+  var from = msg.from && msg.from.address ? msg.from.address : "(unknown)";
+  var subject = msg.subject || "(No subject)";
+  var intro = msg.intro || "(No preview)";
+  if (subject.length > 100) subject = subject.substring(0, 100) + "...";
+  if (intro.length > 350) intro = intro.substring(0, 350) + "...";
+  output += "<b>[" + (i + 1) + "]</b> <blockquote><b>From:</b> " + esc(from) +
+    "\n<b>Subject:</b> " + esc(subject) + "\n<b>Message:</b> " + esc(intro) + "</blockquote>\n";
+  if (msg.id) {
+    buttons.push({ text: String(i + 1), callback_data: "/rm3 " + email + " " + msg.id });
   }
-
-  // Number each message
-  var msgNumber = i + 1;
-
-  text += "<b>[" + msgNumber + "]</b> <blockquote><b>From:</b> " + from + "\n<b>Subject:</b> " + subject + "\n<b>Message:</b> " + messageText + "</blockquote>\n--------------------\n";
 }
 
-// Add instruction
-text += "\nSelect the number below to download that mail:\n";
+var keyboard = [];
+if (buttons.length) keyboard.push(buttons);
+keyboard.push([{ text: "🔄 Refresh", callback_data: "/chkinbox " + email }]);
+keyboard.push([{ text: "🔙 Back", callback_data: "/onmail " + email }]);
 
-// Build inline buttons in **one row**
-var buttonRow = [];
-for(var i = 0; i < displayMessages.length; i++){
-  buttonRow.push({ text: "" + (i+1), callback_data: "/rm3 " + email + " " + displayMessages[i].id });
-}
-
-// Add Refresh and Back buttons in new rows
-var button = [
-  buttonRow,
-  [{ text: "🔄 Refresh", callback_data: "/chkinbox " + email }],
-  [{ text: "🔙 Back", callback_data: "/onmail " + email }]
-];
-
-// Send message
 Api.sendMessage({
   chat_id: user.telegramid,
-  text: text,
+  text: output,
   parse_mode: "HTML",
-  reply_markup: { inline_keyboard: button }
+  reply_markup: { inline_keyboard: keyboard }
 });
-
