@@ -9,7 +9,7 @@ var data;
 try {
   data = typeof content === "string" ? JSON.parse(content) : content;
 } catch (e) {
-  Api.sendMessage({ chat_id: user.telegramid, text: "⚠️ Could not read the inbox response from Guerrilla Mail. Please refresh." });
+  Api.sendMessage({ chat_id: user.telegramid, text: "⚠️ Could not read the inbox response. Please refresh." });
   return;
 }
 
@@ -19,13 +19,21 @@ function esc(value) {
     return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
   });
 }
-var messages = data && (Array.isArray(data.list) ? data.list : (Array.isArray(data.mail_list) ? data.mail_list : null));
+var messages = null;
+var legacyMailTm = false;
+if (data && Array.isArray(data.list)) {
+  messages = data.list;
+} else if (data && Array.isArray(data.mail_list)) {
+  messages = data.mail_list;
+} else if (data && Array.isArray(data["hydra:member"])) {
+  messages = data["hydra:member"];
+  legacyMailTm = true;
+}
 if (!messages) {
-  var preview = JSON.stringify(data || {}).substring(0, 600);
   Api.sendMessage({
     chat_id: user.telegramid,
-    text: "⚠️ Guerrilla Mail returned an unexpected inbox response.\n\n<code>" +
-      esc(preview) + "</code>",
+    text: "⚠️ Provider returned an unexpected inbox response.\n\n<code>" +
+      esc(JSON.stringify(data || {}).substring(0, 600)) + "</code>",
     parse_mode: "HTML"
   });
   return;
@@ -50,9 +58,11 @@ var shown = messages.slice(0, 10);
 for (var i = 0; i < shown.length; i++) {
   var msg = shown[i] || {};
   var id = msg.mail_id || msg.email_id || msg.id;
-  var from = msg.mail_from || msg.mail_from_email || "(unknown)";
+  var from = legacyMailTm
+    ? (msg.from && msg.from.address ? msg.from.address : "(unknown)")
+    : (msg.mail_from || msg.mail_from_email || "(unknown)");
   var subject = msg.mail_subject || msg.subject || "(No subject)";
-  var excerpt = msg.mail_excerpt || msg.mail_preview || msg.intro || "";
+  var excerpt = msg.mail_excerpt || msg.intro || msg.mail_preview || "";
   output += "<b>[" + (i + 1) + "]</b> <blockquote><b>From:</b> " + esc(from) +
     "\n<b>Subject:</b> " + esc(subject) + "\n<b>Message:</b> " + esc(excerpt) + "</blockquote>\n";
   if (id) buttons.push({ text: String(i + 1) + " 📩", callback_data: "/rm3 " + email + " " + id });
