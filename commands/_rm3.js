@@ -1,49 +1,30 @@
 /*CMD
   command: /rm3
-  help: 
+  help:
   need_reply: false
-  auto_retry_time: 
-  folder: 
-
-  <<ANSWER
-
-  ANSWER
-
-  <<KEYBOARD
-
-  KEYBOARD
-  aliases: 
-  group: 
+  folder:
 CMD*/
 
-var paramsArr = params.split(" "); // params = "email msgid"
-var email = paramsArr[0];
-var msgId = paramsArr[1];
+var parts = String(params || "").split(" ");
+var email = parts[0];
+var msgId = parts[1];
+var rawMailJson = User.getProperty("user_mail_json", "{}");
+var mailJson = {};
+try {
+  mailJson = typeof rawMailJson === "string" ? JSON.parse(rawMailJson || "{}") : (rawMailJson || {});
+} catch (e) { mailJson = {}; }
 
-// Get stored JSON
-var mailJson = User.getProperty("user_mail_json", "{}");
-mailJson = JSON.parse(mailJson);
-
-// Check if email exists
-if(!mailJson[email]){
+if (!email || !msgId || !mailJson[email] || !mailJson[email].sid_token) {
   Api.sendMessage({
     chat_id: user.telegramid,
-    text: "<b>❌ Email not found</b>",
-    parse_mode: "HTML",
-    reply_markup: {
-      inline_keyboard: [[{ text: "🔙 Back", callback_data: "/mymail" }]]
-    }
+    text: "❌ Email or message not found.",
+    reply_markup: { inline_keyboard: [[{ text: "🔙 Back", callback_data: "/mymail" }]] }
   });
   return;
 }
 
-// Get token
-var token = mailJson[email].token;
-
-// Fetch the full mail
 HTTP.get({
-  url: "https://api.mail.tm/messages/" + msgId,
-  headers: { Authorization: "Bearer " + token },
+  url: "https://api.guerrillamail.com/ajax.php?f=fetch_email&email_id=" +
+    encodeURIComponent(msgId) + "&sid_token=" + encodeURIComponent(mailJson[email].sid_token),
   success: "/onReadMailFetched " + email
 });
-
