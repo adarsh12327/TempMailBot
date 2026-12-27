@@ -14,7 +14,7 @@ try {
   return;
 }
 if (!data || data.error || data.status === "error") {
-  Api.sendMessage({ chat_id: user.telegramid, text: "⚠️ Could not fetch this message. It may have expired." });
+  Api.sendMessage({ chat_id: user.telegramid, text: "⚠️ Could not fetch this message. API response: " + String(JSON.stringify(data || {}).substring(0, 1200)) });
   return;
 }
 
@@ -23,7 +23,15 @@ var subject = data.mail_subject || data.subject || "(No Subject)";
 var body = data.mail_body || data.mail_body_html || data.mail_body_text || data.mail_body_plain || data.text || "";
 if (Array.isArray(body)) body = body.join("\n");
 if (!body && data.html && data.html.length) body = data.html.join("\n");
-if (!body) body = data.mail_excerpt || data.intro || "(No Content)";
+
+if (!body) {
+  var raw = JSON.stringify(data || {});
+  var diagnostic = "⚠️ Email details received, but no body field was found.\n\n" +
+    "Available fields: " + Object.keys(data || {}).join(", ") +
+    "\n\nRaw API response:\n" + raw.substring(0, 2600);
+  Api.sendMessage({ chat_id: user.telegramid, text: diagnostic.substring(0, 3900) });
+  return;
+}
 
 var plainBody = String(body)
   .replace(/<script[\s\S]*?<\/script>/gi, "")
@@ -45,32 +53,26 @@ var plainBody = String(body)
 var header = "📩 EMAIL MESSAGE\n\nTo: " + email +
   "\nFrom: " + String(from) +
   "\nSubject: " + String(subject) +
-  "\n" + "────────────────────" + "\n\n";
+  "\n────────────────────\n\n";
 var maxBodyLength = 3400;
 var maxTotalLength = 12000;
 if (plainBody.length > maxTotalLength) {
   plainBody = plainBody.substring(0, maxTotalLength) + "\n\n[Message shortened because it is too long.]";
 }
+if (!plainBody) plainBody = "(Message body contains no readable text.)";
 
 var chunks = [];
-if (!plainBody) plainBody = "(No readable message content)";
 for (var i = 0; i < plainBody.length; i += maxBodyLength) {
   chunks.push(plainBody.substring(i, i + maxBodyLength));
 }
-
 for (var j = 0; j < chunks.length; j++) {
-  var text = (j === 0 ? header : "📩 EMAIL MESSAGE (continued)\n\n") + chunks[j];
-  var options = {
-    chat_id: user.telegramid,
-    text: text
-  };
+  var messageText = (j === 0 ? header : "📩 EMAIL MESSAGE (continued)\n\n") + chunks[j];
+  var options = { chat_id: user.telegramid, text: messageText };
   if (j === chunks.length - 1) {
-    options.reply_markup = {
-      inline_keyboard: [
-        [{ text: "🔄 Back to Inbox", callback_data: "/chkinbox " + email }],
-        [{ text: "📬 My Emails", callback_data: "/mymail" }]
-      ]
-    };
+    options.reply_markup = { inline_keyboard: [
+      [{ text: "🔄 Back to Inbox", callback_data: "/chkinbox " + email }],
+      [{ text: "📬 My Emails", callback_data: "/mymail" }]
+    ]};
   }
   Api.sendMessage(options);
 }
