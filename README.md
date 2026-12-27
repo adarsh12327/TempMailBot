@@ -45,8 +45,8 @@ Built using **BJS (Bots.Business JavaScript)** on the **Bots.Business App**, a T
 
 - 📧 Generate temporary emails instantly
 - 📩 Receive emails directly inside Telegram
-- ♾️ Unlimited disposable email creation
-- ⚡ Real-time inbox updates
+- 📧 Guerrilla Mail API integration (free, no API key)\n- Up to 5 saved email sessions per Telegram user
+- ⚡ Inbox refresh and full-message viewing
 - 🗑️ Delete emails for better privacy
 - 🎯 Simple and easy-to-use interface
 
@@ -61,7 +61,7 @@ Built using **BJS (Bots.Business JavaScript)** on the **Bots.Business App**, a T
 - Notifications
 - Any Normal Email Messages
 
-All directly inside Telegram.
+All directly inside Telegram.\n\n### ⚠️ Important limitations\n\n- Guerrilla Mail may retain received messages for approximately 1 hour.\n- This is a public disposable-email service: anyone who knows the email address may be able to access its inbox. Do not use it for banking, personal accounts, password recovery, or sensitive information.\n- The API is public and may be rate-limited. Use it responsibly.\n- Existing Mail.tm inbox records are kept compatible in the bot, but new emails are created through Guerrilla Mail.
 
 ---
 
