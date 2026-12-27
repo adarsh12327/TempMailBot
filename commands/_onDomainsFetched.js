@@ -7,24 +7,41 @@ CMD*/
 
 var domainData;
 try {
-  domainData = JSON.parse(content);
+  domainData = typeof content === "string" ? JSON.parse(content) : content;
 } catch (e) {
+  var badRaw = String(content || "").substring(0, 500);
   Api.sendMessage({
     chat_id: user.telegramid,
-    text: "⚠️ Mail.tm returned an unreadable domain response. Please try again shortly."
+    text: "⚠️ Mail.tm response is not valid JSON.\n\nResponse preview:\n" + badRaw
   });
   return;
 }
 
-var domains = domainData && domainData["hydra:member"];
-if (!Array.isArray(domains) && domainData && Array.isArray(domainData.member)) {
+var domains = null;
+if (Array.isArray(domainData)) {
+  domains = domainData;
+} else if (domainData && Array.isArray(domainData["hydra:member"])) {
+  domains = domainData["hydra:member"];
+} else if (domainData && Array.isArray(domainData.member)) {
   domains = domainData.member;
+} else if (domainData && Array.isArray(domainData.domains)) {
+  domains = domainData.domains;
 }
 
 if (!Array.isArray(domains) || domains.length === 0) {
+  var diagnostic;
+  try {
+    diagnostic = JSON.stringify(domainData);
+  } catch (e) {
+    diagnostic = String(domainData);
+  }
+  diagnostic = String(diagnostic || "Empty response").substring(0, 900);
   Api.sendMessage({
     chat_id: user.telegramid,
-    text: "⚠️ Mail.tm returned no email domains. The provider may be temporarily unavailable. Please try again later."
+    text: "⚠️ Mail.tm did not return an available domain list.\n\nAPI response:\n<code>" +
+      diagnostic.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") +
+      "</code>\n\nPlease send this response to the bot owner for diagnosis.",
+    parse_mode: "HTML"
   });
   return;
 }
@@ -32,6 +49,10 @@ if (!Array.isArray(domains) || domains.length === 0) {
 var availableDomain = null;
 for (var i = 0; i < domains.length; i++) {
   var item = domains[i];
+  if (typeof item === "string" && item.length > 0) {
+    availableDomain = item;
+    break;
+  }
   if (item && typeof item.domain === "string" && item.domain.length > 0 &&
       item.isActive !== false && item.isPrivate !== true) {
     availableDomain = item.domain;
@@ -42,7 +63,10 @@ for (var i = 0; i < domains.length; i++) {
 if (!availableDomain) {
   Api.sendMessage({
     chat_id: user.telegramid,
-    text: "⚠️ Mail.tm currently has no public active domain available. Please try again later."
+    text: "⚠️ Mail.tm returned domain entries, but none are public and active.\n\nAPI response:\n<code>" +
+      JSON.stringify(domains).substring(0, 700).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") +
+      "</code>",
+    parse_mode: "HTML"
   });
   return;
 }
@@ -55,7 +79,6 @@ function randomID(length) {
   }
   return result;
 }
-
 function randomPassword(length) {
   var chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%";
   var result = "";
@@ -67,8 +90,6 @@ function randomPassword(length) {
 
 var email = randomID(12) + "@" + availableDomain;
 var password = randomPassword(24);
-
-// Store the credentials for the account-creation callback.
 User.setProperty("kap_pending_mail_password", password, "string");
 User.setProperty("kap_pending_mail_address", email, "string");
 
@@ -78,9 +99,6 @@ HTTP.post({
     Accept: "application/ld+json",
     "Content-Type": "application/ld+json"
   },
-  body: {
-    address: email,
-    password: password
-  },
+  body: { address: email, password: password },
   success: "/onGenMail"
 });
