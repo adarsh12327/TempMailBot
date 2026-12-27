@@ -1,61 +1,45 @@
 /*CMD
   command: /onGenMail
-  help: 
+  help:
   need_reply: false
-  auto_retry_time: 
-  folder: 
-
-  <<ANSWER
-
-  ANSWER
-
-  <<KEYBOARD
-
-  KEYBOARD
-  aliases: 
-  group: 
+  folder:
 CMD*/
 
-  
-  if (request.data) {
-    Api.deleteMessage({
-    message_id: request.message.message_id
-  });
-}
-
-var data = JSON.parse(content);
-
-
-if(data["hydra:description"] || data.error){
- var button = [
-    [{ text: "🚨 Report Issue", url: "https://t.me/norepublic"  }]
-]
-Api.sendMessage({
-    chat_id: user.telegramid,
-    text:
-      "<b>⚠️ Error!</b>\n\n<u>Maybe some technical issue has occurred in the bot. Please report an issue to the bot owner.</u>",
-    parse_mode: "HTML",
-    reply_markup: {
-        inline_keyboard: button
-    },
-    disable_web_page_preview: true
-  })
+var data;
+try {
+  data = JSON.parse(content);
+} catch (e) {
+  Api.sendMessage({ chat_id: user.telegramid, text: "⚠️ Mail.tm returned an invalid account response. Please try again." });
   return;
 }
 
+if (!data || data.error || data["hydra:description"] || !data.address) {
+  var reason = data && (data["hydra:description"] || data.message || data.detail);
+  Api.sendMessage({
+    chat_id: user.telegramid,
+    text: "⚠️ Could not create your temporary email.\n\n" + (reason ? String(reason).substring(0, 250) : "Mail.tm rejected the account request. Try again later.")
+  });
+  User.setProperty("kap_pending_mail_password", "", "string");
+  User.setProperty("kap_pending_mail_address", "", "string");
+  return;
+}
 
 var email = data.address;
-var password = "as@1458S";
-
+var password = User.getProperty("kap_pending_mail_password");
+if (!password) {
+  Api.sendMessage({ chat_id: user.telegramid, text: "⚠️ Account was created, but its temporary login data is missing. Please contact the bot owner." });
+  return;
+}
 
 HTTP.post({
   url: "https://api.mail.tm/token",
+  headers: {
+    Accept: "application/json",
+    "Content-Type": "application/json"
+  },
   body: {
     address: email,
     password: password
   },
-  success: "/onTokenCreate "+email
+  success: "/onTokenCreate " + email
 });
-
-
-
