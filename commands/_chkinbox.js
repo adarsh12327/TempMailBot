@@ -15,7 +15,7 @@ try {
 } catch (e) { mailJson = {}; }
 
 var mailbox = mailJson && mailJson[email];
-if (!mailbox || !mailbox.sid_token) {
+if (!mailbox) {
   Api.sendMessage({
     chat_id: user.telegramid,
     text: "<b>❌ Email not found</b>\nIt may have been deleted. Create a new temporary email.",
@@ -25,7 +25,20 @@ if (!mailbox || !mailbox.sid_token) {
   return;
 }
 
-HTTP.get({
-  url: "https://api.guerrillamail.com/ajax.php?f=check_email&seq=0&sid_token=" + encodeURIComponent(mailbox.sid_token),
-  success: "/onInboxFetched " + email
-});
+if (mailbox.sid_token) {
+  HTTP.get({
+    url: "https://api.guerrillamail.com/ajax.php?f=check_email&seq=0&sid_token=" + encodeURIComponent(mailbox.sid_token),
+    success: "/onInboxFetched " + email
+  });
+} else if (mailbox.token) {
+  HTTP.get({
+    url: "https://api.mail.tm/messages?page=1",
+    headers: {
+      Accept: "application/ld+json",
+      Authorization: "Bearer " + mailbox.token
+    },
+    success: "/onInboxFetched " + email
+  });
+} else {
+  Api.sendMessage({ chat_id: user.telegramid, text: "⚠️ This mailbox has no valid provider session. Please create a new email." });
+}
