@@ -59,7 +59,10 @@ if (mailCount >= 5) {
 if (!content) {
 
     HTTP.get({
-    url: "https://api.mail.tm/domains",
+    url: "https://api.mail.tm/domains?page=1",
+    headers: {
+      Accept: "application/ld+json"
+    },
     success: "/genmail"
   });
   return
